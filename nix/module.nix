@@ -267,9 +267,11 @@ in
         reverse_proxy unix/${kernelSocket}
       '';
     };
-    systemd.services.caddy.serviceConfig.SupplementaryGroups = lib.mkIf cfg.caddy.enable [
-      "heycarl"
-    ];
+    # mkIf around the unit, not its value: `caddy.serviceConfig.X = mkIf ...`
+    # still defines a caddy.service, a stub with no ExecStart.
+    systemd.services.caddy = lib.mkIf cfg.caddy.enable {
+      serviceConfig.SupplementaryGroups = [ "heycarl" ];
+    };
 
     services.nginx = lib.mkIf cfg.nginx.enable {
       enable = true;
@@ -293,9 +295,9 @@ in
         };
       };
     };
-    systemd.services.nginx.serviceConfig.SupplementaryGroups = lib.mkIf cfg.nginx.enable [
-      "heycarl"
-    ];
+    systemd.services.nginx = lib.mkIf cfg.nginx.enable {
+      serviceConfig.SupplementaryGroups = [ "heycarl" ];
+    };
 
     users.users.heycarl = {
       isSystemUser = true;
