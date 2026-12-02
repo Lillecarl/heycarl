@@ -218,6 +218,11 @@ in
       a Caddy virtual host for the publicUrl's host, proxying to the kernel
       socket. Caddy gets the certificate'';
 
+    nginx.enable = lib.mkEnableOption ''
+      an nginx virtual host for the publicUrl's host, proxying to the kernel
+      socket. The certificate comes from `security.acme` (`enableACME`), so
+      the host's `security.acme.defaults` pick the challenge'';
+
     database = lib.mkOption {
       type = lib.types.str;
       default = "heycarl";
@@ -235,8 +240,12 @@ in
   config = lib.mkIf cfg.enable {
     assertions = [
       {
-        assertion = lib.hasPrefix "https://" cfg.publicUrl || !cfg.caddy.enable;
-        message = "services.heycarl.caddy needs an https publicUrl.";
+        assertion = lib.hasPrefix "https://" cfg.publicUrl || !(cfg.caddy.enable || cfg.nginx.enable);
+        message = "services.heycarl.caddy and .nginx need an https publicUrl.";
+      }
+      {
+        assertion = !(cfg.caddy.enable && cfg.nginx.enable);
+        message = "services.heycarl: enable caddy or nginx, not both.";
       }
       {
         assertion =
@@ -258,6 +267,32 @@ in
       '';
     };
     systemd.services.caddy.serviceConfig.SupplementaryGroups = lib.mkIf cfg.caddy.enable [
+      "heycarl"
+    ];
+
+    services.nginx = lib.mkIf cfg.nginx.enable {
+      enable = true;
+      virtualHosts.${host} = {
+        enableACME = true;
+        forceSSL = true;
+        locations."/" = {
+          proxyPass = "http://unix:${kernelSocket}";
+          # The whole header set: a proxy_set_header here replaces every
+          # inherited one. X-Forwarded-For is the connecting address alone,
+          # never appended to what the client sent.
+          extraConfig = ''
+            client_max_body_size 1m;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $remote_addr;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            proxy_set_header X-Forwarded-Host $host;
+          '';
+        };
+      };
+    };
+    systemd.services.nginx.serviceConfig.SupplementaryGroups = lib.mkIf cfg.nginx.enable [
       "heycarl"
     ];
 
