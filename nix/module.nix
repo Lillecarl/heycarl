@@ -220,8 +220,9 @@ in
 
     nginx.enable = lib.mkEnableOption ''
       an nginx virtual host for the publicUrl's host, proxying to the kernel
-      socket. The certificate comes from `security.acme` (`enableACME`), so
-      the host's `security.acme.defaults` pick the challenge'';
+      socket. The certificate comes from `security.acme` (`enableACME`):
+      HTTP-01 by default, or the host's `security.acme.defaults` once the
+      virtual host's `acmeRoot` is null'';
 
     database = lib.mkOption {
       type = lib.types.str;
